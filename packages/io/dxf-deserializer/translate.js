@@ -10,6 +10,8 @@ const { maths, geometries } = require('@jscad/modeling')
 
 const { instantiatePolygon, instantiateVector } = require('./instantiate')
 
+const { splineToPoints } = require('./spline')
+
 const { findLayer, getColor, getColorNumber } = require('./helpers')
 
 //
@@ -153,6 +155,32 @@ const translatePath2D = (obj, layers, options) => {
   } else {
     script += '\n'
   }
+  if (color) {
+    script += `  ${name} = colors.colorize([${color[0]}, ${color[1]}, ${color[2]}, 1], ${name})\n`
+  }
+  obj.script = script
+  addToLayer(obj, layers)
+}
+
+//
+// translate the given object (spline) into a 2D path
+//
+// A DXF SPLINE is a NURBS curve; the knots, degree and weights are
+// evaluated at translation time and emitted as a path of points.
+//
+const translateSpline = (obj, layers, options) => {
+  const name = obj.name
+
+  const cn = getColorNumber(obj, layers)
+  const color = getColor(cn, options.colorindex)
+
+  const points = splineToPoints(obj, options)
+  let script = `  let ${name} = geometries.path2.fromPoints({closed: false}, [\n`
+  points.forEach((point, index) => {
+    const comma = index < points.length - 1 ? ',' : ''
+    script += `    [${translateVector2D(point)}]${comma}\n`
+  })
+  script += `  ])\n`
   if (color) {
     script += `  ${name} = colors.colorize([${color[0]}, ${color[1]}, ${color[2]}, 1], ${name})\n`
   }
@@ -807,6 +835,12 @@ const translateAsciiDxf = (reader, options) => {
         current = translateCurrent(current, layers, parts, options)
         parts = []
         translatePath2D(obj, layers, options)
+        break
+      case 'spline':
+        // console.log('##### spline')
+        current = translateCurrent(current, layers, parts, options)
+        parts = []
+        translateSpline(obj, layers, options)
         break
 
       default:

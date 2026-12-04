@@ -10,6 +10,7 @@ const { geometries, maths, primitives } = require('@jscad/modeling')
 const EPS = 1e-5 // FIXME
 
 const { getColor, getColorNumber } = require('./helpers')
+const { splineToPoints } = require('./spline')
 
 //
 // instantiate the given object (3dface) as a polygon
@@ -249,6 +250,16 @@ const instantiateFaces = (fvals) => {
   return faces
 }
 
+//
+// instantiate the given object (spline) into a 2D path.
+// The SPLINE is a NURBS curve; the knots, degree and weights captured by
+// the reader are evaluated and discretized into path points.
+//
+const instantiateSpline = (obj, layers, options) => {
+  const points = splineToPoints(obj, options)
+  return geometries.path2.fromPoints({ closed: false }, points)
+}
+
 const instantiatePoints = (pptxs, pptys, pptzs) => {
   const points = []
   let vi = 0
@@ -460,6 +471,11 @@ const instantiateAsciiDxf = (reader, options) => {
         current = completeCurrent(objects, current, polygons, vectors, options)
         objects.push(instantiatePath2D(obj, layers, options))
         break
+      case 'spline':
+        // console.log('##### spline')
+        current = completeCurrent(objects, current, polygons, vectors, options)
+        objects.push(instantiateSpline(obj, layers, options))
+        break
 
       default:
         // console.log('##### ERROR')
@@ -495,5 +511,6 @@ const instantiateAsciiDxf = (reader, options) => {
 module.exports = {
   instantiatePolygon,
   instantiateVector,
+  instantiateSpline,
   instantiateAsciiDxf
 }

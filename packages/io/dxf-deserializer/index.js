@@ -185,6 +185,30 @@ const handleEntity = (reader, group, value) => {
 
       reader.objstack.push(obj)
       break
+    case 'SPLINE':
+      obj = { type: 'spline' }
+      // entity defaults
+      obj[getTLA(48)] = 1.0
+      obj[getTLA(60)] = 0
+      obj[getTLA(62)] = BYLAYER
+      obj[getTLA(67)] = 0
+      // spline defaults (group 70 flags, 71 degree, 72 knot count,
+      // 73 control point count, 74 fit point count)
+      obj[getTLA(70)] = 0
+      obj[getTLA(71)] = 0
+      obj[getTLA(72)] = 0
+      obj[getTLA(73)] = 0
+      obj[getTLA(74)] = 0
+      // group 40 knot values and group 41 weights are repeated
+      obj.knots = []
+      obj.weights = []
+      // group 10/20/30 control point coordinates are repeated
+      obj.pptxs = []
+      obj.pptys = []
+      obj.pptzs = []
+
+      reader.objstack.push(obj)
+      break
     case 'VERTEX':
       obj = { type: 'vertex' }
       // entity defaults
@@ -263,7 +287,15 @@ const handleDouble = (reader, group, value) => {
   // console.log('double: '+group+','+value)
   const obj = reader.objstack.pop()
   if ('type' in obj) {
-    obj[getTLA(group)] = parseFloat(value)
+    if (obj.type === 'spline' && group === 40) {
+      // SPLINE knot values (one per group 40)
+      obj.knots.push(parseFloat(value))
+    } else if (obj.type === 'spline' && group === 41) {
+      // SPLINE weights (one per group 41)
+      obj.weights.push(parseFloat(value))
+    } else {
+      obj[getTLA(group)] = parseFloat(value)
+    }
   }
   reader.objstack.push(obj)
 }
@@ -285,6 +317,9 @@ const handleXcoord = (reader, group, value) => {
       }
       obj.pptxs.push(parseFloat(value))
       obj.bulgs.push(0)
+    } else if (obj.type === 'spline') {
+      // special handling to build the list of spline control points
+      obj.pptxs.push(parseFloat(value))
     } else {
       if (obj.type === 'mesh') {
         // special handling to build a list of vertices
@@ -315,6 +350,9 @@ const handleYcoord = (reader, group, value) => {
         obj.pptys = []
       }
       obj.pptys.push(parseFloat(value))
+    } else if (obj.type === 'spline') {
+      // special handling to build the list of spline control points
+      obj.pptys.push(parseFloat(value))
     } else {
       obj[getTLA(group)] = parseFloat(value)
     }
@@ -336,6 +374,9 @@ const handleZcoord = (reader, group, value) => {
       if (obj.pptzs === undefined) {
         obj.pptzs = []
       }
+      obj.pptzs.push(parseFloat(value))
+    } else if (obj.type === 'spline') {
+      // special handling to build the list of spline control points
       obj.pptzs.push(parseFloat(value))
     } else {
       obj[getTLA(group)] = parseFloat(value)
